@@ -3,11 +3,11 @@
 11footy is non-commercial CC BY-NC 4.0; credit 11footy. Open Matchday use is
 informational/non-commercial; retain upstream notices. Unknown values stay null.
 """
-import csv, io, json, urllib.request, datetime, zipfile, re, os, sys, time
+import csv, io, json, urllib.request, datetime, zipfile, re, os, sys, time, hashlib
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/"data"/"data.json"
+OUT=ROOT/"data"
 NOW=datetime.datetime.now(datetime.timezone.utc)
 START=datetime.date(2001,1,1)
 END=NOW.date()+datetime.timedelta(days=21)
@@ -278,8 +278,45 @@ def main():
       "Open Matchday is for informational, non-commercial use; check upstream provider terms before redistribution.",
       "Missing values remain null. Source records are deduplicated by date and normalized home/away names; statistics are never added across sources."
     ]
-    OUT.parent.mkdir(parents=True,exist_ok=True)
-    OUT.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
-    print("Wrote",len(dedup),"matches and",len(player_rows),"player rows.")
+    # Shard the database: never commit a monolithic JSON file to GitHub.
+    # Team and player lookups load only one compact bucket in the browser.
+    import shutil
+    if OUT.exists(): shutil.rmtree(OUT)
+    (OUT/"teams").mkdir(parents=True,exist_ok=True)
+    (OUT/"players").mkdir(parents=True,exist_ok=True)
+    BUCKETS=256
+    def bucket(value):
+        digest=hashlib.sha1(str(value).encode("utf-8")).hexdigest()
+        return int(digest[:8],16)%BUCKETS
+    team_names=sorted({x for e in dedup for x in (e.get("home"),e.get("away")) if x})
+    team_data={i:[] for i in range(BUCKETS)}
+    team_index=[]
+    for name in team_names:
+        b=bucket(name); team_index.append({"name":name,"bucket":b})
+    for event in dedup:
+        # If both clubs hash to the same bucket, store the fixture only once.
+        for b in {bucket(name) for name in (event.get("home"),event.get("away")) if name}:
+            team_data[b].append(event)
+    for b,rows in team_data.items():
+        if rows: (OUT/"teams"/f"{b:03d}.json").write_text(json.dumps(rows,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    player_data={i:[] for i in range(BUCKETS)}
+    player_index_map={}
+    for row in player_rows:
+        pid=str(row.get("player_id") or row.get("player") or "")
+        if not pid: continue
+        b=bucket(pid); player_data[b].append(row)
+        player_index_map[pid]={"id":pid,"name":row.get("player"),"team":row.get("team"),"bucket":b}
+    for b,rows in player_data.items():
+        if rows: (OUT/"players"/f"{b:03d}.json").write_text(json.dumps(rows,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    (OUT/"teams.json").write_text(json.dumps(team_index,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    (OUT/"player-index.json").write_text(json.dumps(list(player_index_map.values()),ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    manifest={"schema_version":6,"generated_at":NOW.isoformat(),"team_buckets":BUCKETS,"player_buckets":BUCKETS,
+      "teams":len(team_index),"players":len(player_index_map),"matches":len(dedup),"player_rows":len(player_rows),
+      "latest_completed_match":latest_date,"sources":payload["sources"],"coverage":payload["coverage"],"data_notes":payload["data_notes"]}
+    (OUT/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
+    largest=max((f.stat().st_size for f in OUT.rglob("*.json")),default=0)
+    print("Wrote",len(dedup),"matches and",len(player_rows),"player rows in",len(list(OUT.rglob('*.json'))),"JSON files.")
+    print("Largest JSON file:",round(largest/1024/1024,2),"MB")
+    if largest>90*1024*1024: raise RuntimeError("A generated shard exceeds 90 MB; increase BUCKETS before committing.")
     print(json.dumps(payload["sources"],indent=2))
 if __name__=="__main__":main()

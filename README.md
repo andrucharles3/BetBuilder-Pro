@@ -28,7 +28,7 @@ The updater discovers Open Matchday competition folders dynamically. Coverage va
 ## Install / update
 1. Upload the contents of this folder to the root of your existing GitHub repository, replacing the previous app files.
 2. Open **Actions** and run **Update football data** manually once.
-3. Wait for the workflow to finish. It commits `data/data.json` automatically.
+3. Wait for the workflow to finish. It commits `data/ (manifest + hold-/spilleropdelte JSON-buckets)` automatically.
 4. Open your GitHub Pages URL. Search for a team or player.
 
 The scheduled workflow runs every six hours. No secrets, API keys, bookmaker connections or extra accounts are required.
@@ -39,3 +39,7 @@ The scheduled workflow runs every six hours. No secrets, API keys, bookmaker con
 - Open Matchday data rights / disclaimer: https://github.com/L1nu-X/open-matchday/blob/master/DISCLAIMER.md
 
 This package is intended for private, personal, non-commercial analysis. Do not redistribute upstream datasets or use the resulting data commercially without checking all applicable licences and provider terms.
+
+
+## Databaseformat v6
+Databasen gemmes i mindre JSON-filer under `data/teams/` og `data/players/`. Browseren henter kun den relevante bucket ved opslag. Dermed undgås GitHubs grænse på 100 MB pr. fil, og søgninger behøver ikke indlæse hele databasen. Workflowet committer hele `data/`-mappen.
