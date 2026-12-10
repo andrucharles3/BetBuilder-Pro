@@ -1,31 +1,7 @@
-<!doctype html>
-<html lang="da">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#070b16"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="BETBUILDER-PRO">
-<title>BETBUILDER-PRO · Global Football Intelligence</title>
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<header class="top">
-<a class="brand" href="./"><span class="logo">B</span><span><b>BETBUILDER-PRO</b><small>GLOBAL FOOTBALL INTELLIGENCE</small></span></a>
-<div class="topright"><span id="status" class="status">Indlæser database…</span><button id="refresh" class="ghost" title="Genindlæs data">↻</button></div>
-</header>
-<main class="shell">
-<section class="intro"><div class="kicker">GLOBAL DATABASE · DATA FØRST</div><h1>Find mønstrene.<br><i>Forstå tallene.</i></h1>
-<p>Søg blandt hold og spillere på tværs af lande og ligaer. Statistik vises kun, hvor datakilden faktisk har registreringer.</p></section>
-<section class="searchbox">
-<div class="searchrow"><span class="searchicon">⌕</span><input id="search" type="search" autocomplete="off" placeholder="Søg efter hold eller spiller – fx Bayern Munich"><button id="clearSearch" class="clear">✕</button></div>
-<div class="searchmeta"><span>SØG I GLOBALT HOLD- OG SPILLERINDEKS</span><span id="entity-count">Indlæser…</span></div><div id="suggestions" class="suggestions"></div>
-</section>
-<section id="welcome" class="welcome"><div class="welcomeicon">⌕</div><h2>Hvad vil du undersøge?</h2><p>Vælg et hold eller en spiller. Prioriterede ligaer vises først, men hele datasættets holdindeks kan søges.</p>
-<div class="quick"><button data-q="Bayern Munich">Bayern Munich</button><button data-q="Liverpool">Liverpool</button><button data-q="Real Madrid">Real Madrid</button></div></section>
-<section id="dashboard" hidden></section>
-<section class="footnote"><b>Dataprincip & dækning</b><p>Ingen opdigtede tal. Manglende værdier vises som “—”. Tacklinger på holdniveau beregnes som summen af registrerede spillertacklinger i kampen, ikke som en separat holdmåling. Dækningen varierer pr. liga og statistik. Historiske træfprocenter er beskrivende, ikke prognoser.</p>
-<p id="sources">Datakilder indlæses…</p></section>
-<footer>BETBUILDER-PRO · PRIVAT ANALYSEVÆRKTØJ · NO BOOKMAKER CONNECTION</footer>
-</main>
-<script src="app.js"></script><script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./service-worker.js').catch(()=>{});</script>
-</body></html>
+<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b16"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BETBUILDER-PRO"><title>BETBUILDER-PRO · Analytics</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/icon-192.png"><link rel="stylesheet" href="styles.css"></head><body>
+<header class="top"><a class="brand" href="#"><span class="logo">B</span><span><b>BETBUILDER-PRO</b><small>FOOTBALL INTELLIGENCE</small></span></a><div class="topright"><span id="status" class="status">Indlæser data</span><button id="refresh" class="ghost" title="Genindlæs">↻</button></div></header>
+<main class="shell"><section class="intro"><div class="kicker">DATA FØRST. BESLUTNINGER BAGEFTER.</div><h1>Find mønstrene.<br><i>Forstå tallene.</i></h1><p>Søg på et hold eller en spiller. Dyk ned i de seneste kampe, gennemsnit og historiske over/under-tal.</p></section>
+<section class="searchbox"><div class="searchrow"><span class="searchicon">⌕</span><input id="search" type="search" autocomplete="off" placeholder="Søg klub eller spiller – fx Bayern Munich"><button id="clearSearch" class="clear">✕</button></div><div class="searchmeta"><span>START MED AT SØGE</span><span id="entity-count">—</span></div><div id="suggestions" class="suggestions"></div></section>
+
+<section id="analysis" class="view active"><div id="welcome" class="welcome"><div class="welcomeicon">⌕</div><h2>Hvad vil du undersøge?</h2><p>Søg efter et hold eller en spiller ovenfor. Du får kun vist statistik, der faktisk findes i datagrundlaget.</p><div class="quick"><button data-q="Bayern Munich">Bayern Munich</button><button data-q="Liverpool">Liverpool</button><button data-q="Real Madrid">Real Madrid</button></div></div><div id="dashboard" hidden></div></section>
+<section class="footnote"><b>Dataprincip</b><p>Ingen opdigtede tal. Manglende værdier vises som “Ikke tilgængelig”. Holdstatistik, modstanderstatistik og spillerstatistik holdes adskilt. H2H indgår ikke i almindelige formgennemsnit. Små stikprøver markeres tydeligt.</p><p id="sources">Datakilder indlæses…</p></section><footer>BETBUILDER-PRO · PRIVAT ANALYSEVÆRKTØJ</footer></main><script src="app.js"></script><script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./service-worker.js').catch(()=>{});</script></body></html>

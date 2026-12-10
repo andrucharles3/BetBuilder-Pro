@@ -1,209 +1,285 @@
 #!/usr/bin/env python3
-"""Build compact global football JSON shards from the CC-BY-4.0 Global Football Data Lake.
-The browser receives only normalized records; raw Parquet is never committed.
+"""Build BETBUILDER-PRO's private football dataset from 11footy + Open Matchday.
+11footy is non-commercial CC BY-NC 4.0; credit 11footy. Open Matchday use is
+informational/non-commercial; retain upstream notices. Unknown values stay null.
 """
-import json, os, sys, datetime, shutil
+import csv, io, json, urllib.request, datetime, zipfile, re, os, sys, time
 from pathlib import Path
-import duckdb
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'data'
-BASE='https://huggingface.co/datasets/eatpizzanot/soccer-dataset/resolve/main/'
-FILES={
- 'fixtures':BASE+'fixtures.parquet',
- 'teams':BASE+'teams.parquet',
- 'leagues':BASE+'leagues.parquet',
- 'players':BASE+'players.parquet',
- 'match_stats':BASE+'match_stats.parquet',
- 'fixture_players':BASE+'fixture_players.parquet',
- 'player_stats':BASE+'fixture_players_stats_flat.parquet',
-}
+OUT=ROOT/"data"/"data.json"
 NOW=datetime.datetime.now(datetime.timezone.utc)
-HISTORY_YEARS=int(os.getenv('HISTORY_YEARS','5'))
-PLAYER_YEARS=int(os.getenv('PLAYER_YEARS','3'))
-CHUNK=int(os.getenv('JSON_CHUNK_ROWS','12000'))
-PRIORITY=('premier league','la liga','bundesliga','serie a','ligue 1','champions league')
+START=datetime.date(2001,1,1)
+END=NOW.date()+datetime.timedelta(days=21)
+UA="BETBUILDER-PRO-private-personal-use/1.0"
+LEAGUES={
+ "england.premier-league":"Premier League",
+ "spain.la-liga":"La Liga",
+ "italy.serie-a":"Serie A",
+ "germany.bundesliga":"Bundesliga",
+ "france.ligue-1":"Ligue 1",
+ "european-cups.champions-league":"Champions League",
+}
+# Used only if GitHub's live directory listing is unavailable. The updater normally
+# discovers every competition folder dynamically, rather than limiting itself to six.
+OM_FALLBACK_LEAGUES={
+ "ENG_1_premier-league":"Premier League","ESP_1_la-liga":"La Liga",
+ "GER_1_bundesliga":"Bundesliga","ITA_1_serie-a":"Serie A",
+ "FRA_1_ligue-1":"Ligue 1","UEFA_1_champions-league":"Champions League"
+}
+OM_REPO=os.getenv("OPEN_MATCHDAY_REPO","L1nu-X/open-matchday")
 
-def batches(cur, size=CHUNK):
-    while True:
-        rows=cur.fetchmany(size)
-        if not rows: break
-        yield rows
+def fetch(url,timeout=60):
+    req=urllib.request.Request(url,headers={"User-Agent":UA,"Accept":"application/vnd.github+json, */*"})
+    with urllib.request.urlopen(req,timeout=timeout) as r: return r.read()
+def csvdict(raw):
+    return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig",errors="replace"))))
+def val(x):
+    if x is None or x=="": return None
+    try:
+        n=float(x); return int(n) if n.is_integer() else n
+    except: return x
+def iso(s):
+    if not s:return None
+    try:
+        d=datetime.datetime.fromisoformat(s.replace("Z","+00:00"))
+        if d.tzinfo is None:d=d.replace(tzinfo=datetime.timezone.utc)
+        return d.astimezone(datetime.timezone.utc).isoformat()
+    except:return None
+def latest_assets():
+    try:
+        release=json.loads(fetch("https://api.github.com/repos/fm-devlab/11footy-dataset/releases/latest"))
+        return release.get("assets",[]),release.get("tag_name","unknown")
+    except Exception as e:
+        print("11footy release lookup failed:",e); return [],"unavailable"
+def load_11footy():
+    assets,tag=latest_assets()
+    wanted=set(LEAGUES)
+    tables={k:[] for k in ("matches","teams","match_team_statistics","player_match_statistics","players")}
+    found=[]
+    def read_archive(asset, selected_tables=None):
+        raw=fetch(asset["browser_download_url"])
+        loaded=[]
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            names=z.namelist()
+            for table in (selected_tables or tables.keys()):
+                matches=[n for n in names if n.lower().endswith("/"+table+".csv") or n.lower()==table+".csv"]
+                if matches:
+                    rows=csvdict(z.read(matches[0]))
+                    tables[table].extend(rows)
+                    loaded.append((table,len(rows),list(rows[0].keys()) if rows else []))
+        return loaded
+    # Load each selected competition archive. CSV zip archives include the
+    # match-level tables; the global players archive is separate in 11footy.
+    for comp in sorted(wanted):
+        candidates=[a for a in assets if comp in a.get("name","").lower() and ".csv.zip" in a.get("name","").lower()]
+        if not candidates:
+            candidates=[a for a in assets if comp in a.get("name","").lower() and a.get("name","").lower().endswith(".zip")]
+        if not candidates: continue
+        try:
+            loaded=read_archive(candidates[0])
+            found.append(comp)
+            print("Loaded 11footy:",comp,"tables:",{x[0]:x[1] for x in loaded})
+        except Exception as e: print("11footy archive error",comp,e)
+    # The release publishes a dedicated players.csv.zip; player ids in
+    # competition files need this global table to resolve names.
+    player_assets=[a for a in assets if "players" in a.get("name","").lower() and ".csv.zip" in a.get("name","").lower()]
+    for asset in player_assets:
+        try:
+            loaded=read_archive(asset,["players"])
+            print("Loaded 11footy player lookup:",asset.get("name"),{x[0]:x[1] for x in loaded})
+            if tables["players"]: break
+        except Exception as e: print("11footy players archive error:",e)
+    # If only the all-in-one archive is available, use it as a fallback.
+    if not found:
+        candidates=[a for a in assets if a.get("name","").lower().startswith("11footy") and ".csv.zip" in a.get("name","").lower()]
+        if candidates:
+            try:
+                loaded=read_archive(candidates[0])
+                found=["monolithic"]
+                print("Loaded 11footy all-in-one:",{x[0]:x[1] for x in loaded})
+            except Exception as e: print("Monolithic 11footy error:",e)
+    print("11footy table row counts:",{k:len(v) for k,v in tables.items()})
+    return tables,{"ok":bool(found),"release":tag,"archives":found,
+        "players_lookup_loaded":bool(tables["players"]),
+        "source":"11footy (CC BY-NC 4.0; credit 11footy)"}
 
-def write_bucket_files(con, sql, kind, bucket_count=64):
-    """Write keyed JSON buckets so the static app fetches only the selected entity."""
-    cur=con.execute(sql)
-    cols=[x[0] for x in cur.description]
-    buckets=[{} for _ in range(bucket_count)]
-    count=0
-    for row in cur.fetchall():
-        item=dict(zip(cols,row))
-        if kind=="teams":
-            team_ids=[item.pop("home_team_id"),item.pop("away_team_id")]
-            for tid in team_ids:
-                if tid is None: continue
-                bucket=int(tid)%bucket_count
-                buckets[bucket].setdefault(str(tid),[]).append(item)
-        else:
-            pid=item.get("player_id")
-            if pid is None: continue
-            bucket=int(pid)%bucket_count
-            buckets[bucket].setdefault(str(pid),[]).append(item)
-        count+=1
-        if count%100000==0: print(f"Prepared {count:,} {kind} rows…")
-    files=[]
-    for i,payload in enumerate(buckets):
-        name=f"{'team-events' if kind=='teams' else 'player-stats'}-{i:02d}.json"
-        path=OUT/name
-        path.write_text(json.dumps(payload,ensure_ascii=False,separators=(',',':'),default=str),encoding='utf-8')
-        size=path.stat().st_size
-        if size>70_000_000: raise RuntimeError(f"{name} is too large ({size} bytes)")
-        files.append({'file':name,'bucket':i,'bytes':size,'keys':len(payload)})
-        print(f"Created {name}: {len(payload)} keys, {size:,} bytes")
-    return files,count
+def discover_open_matchday_leagues():
+    """Discover all current competition folders published by Open Matchday."""
+    url=f"https://api.github.com/repos/{OM_REPO}/contents/data"
+    try:
+        listing=json.loads(fetch(url))
+        folders=[x.get("name") for x in listing if x.get("type")=="dir" and x.get("name")]
+        if folders:
+            known={k:v for k,v in OM_FALLBACK_LEAGUES.items()}
+            labels={}
+            for folder in folders:
+                slug=folder.split("_",2)[-1].replace("-"," ").title()
+                labels[folder]=known.get(folder,slug)
+            return labels, "github-directory-api"
+    except Exception as e:
+        print("Open Matchday directory discovery failed; using fallback list:",e)
+    return OM_FALLBACK_LEAGUES, "fallback-list"
+
+def load_open_matchday(events):
+    result={"ok":False,"files_loaded":0,"competitions":0,"rows":0,"errors":[],"source":"open-matchday"}
+    base=f"https://raw.githubusercontent.com/{OM_REPO}/master/data"
+    season=f"{str(NOW.year)[-2:]}{str(NOW.year+1)[-2:]}" if NOW.month>=7 else f"{str(NOW.year-1)[-2:]}{str(NOW.year)[-2:]}"
+    leagues,discovery=discover_open_matchday_leagues()
+    result["discovery"]=discovery
+    result["competitions"]=len(leagues)
+    for folder,league in sorted(leagues.items()):
+        for kind in ("results","fixtures"):
+            url=f"{base}/{folder}/{kind}_{season}.csv"
+            try:
+                rows=csvdict(fetch(url,timeout=25))
+                for r in rows:
+                    date=(r.get("date") or "").strip()
+                    if not date: continue
+                    tm=(r.get("time") or "12:00").strip() or "12:00"
+                    start=iso(f"{date}T{tm}:00+01:00")
+                    if not start: continue
+                    stats={}
+                    aliases={
+                     "home_corners":["home_corners"],"away_corners":["away_corners"],
+                     "home_yellow":["home_yellow","home_yellow_cards"],"away_yellow":["away_yellow","away_yellow_cards"],
+                     "home_red":["home_red","home_red_cards"],"away_red":["away_red","away_red_cards"],
+                     "home_shots_on_target":["home_shots_on_target","home_shots_on","home_sot"],
+                     "away_shots_on_target":["away_shots_on_target","away_shots_on","away_sot"],
+                     "home_shots":["home_shots"],"away_shots":["away_shots"],
+                     "home_fouls":["home_fouls"],"away_fouls":["away_fouls"],
+                     "home_offsides":["home_offsides"],"away_offsides":["away_offsides"],
+                     "home_corners_1h":["home_corners_1h"],"away_corners_1h":["away_corners_1h"],
+                     "home_corners_2h":["home_corners_2h"],"away_corners_2h":["away_corners_2h"]
+                    }
+                    for out,candidates in aliases.items():
+                        raw=next((r.get(k) for k in candidates if r.get(k) not in (None,"")),None)
+                        if raw is not None: stats[out]=val(raw)
+                    hs=val(r.get("ft_home")) if kind=="results" else None
+                    aw=val(r.get("ft_away")) if kind=="results" else None
+                    final=hs is not None and aw is not None
+                    home=(r.get("home") or "").strip(); away=(r.get("away") or "").strip()
+                    if not home or not away: continue
+                    eid=f"om-{folder}-{date}-{home}-{away}"
+                    events.append({"id":eid,"sport":"football","league":league,"start":start,
+                      "home":home,"away":away,"home_score":hs,"away_score":aw,
+                      "status":"final" if final else "scheduled","stats":stats,
+                      "source":"Open Matchday"})
+                    result["rows"]+=1
+                result["files_loaded"]+=1
+            except Exception as e:
+                # Missing season files are normal for some competitions; retain concise diagnostics.
+                if "404" not in str(e): result["errors"].append(f"{folder}/{kind}: {e}")
+    result["ok"]=result["files_loaded"]>0
+    return result
 
 def main():
-    OUT.mkdir(parents=True,exist_ok=True)
-    for p in OUT.glob('*.json'): p.unlink()
-    print('Connecting to public Parquet data lake…')
-    con=duckdb.connect()
-    con.execute("SET threads=2")
-    con.execute("SET memory_limit='5GB'")
-    con.execute("INSTALL httpfs")
-    con.execute("LOAD httpfs")
-    con.execute("SET enable_progress_bar=true")
-    # Use remote Parquet directly. DuckDB performs column projection and predicate pushdown.
-    for name,url in FILES.items():
-        con.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM read_parquet('{url}')")
-        print('Ready:',name)
-    # Complete global team and player indexes (all catalogue entries, not only top leagues).
-    con.execute("""
-      CREATE OR REPLACE TEMP VIEW latest_team_league AS
-      SELECT team_id, league_name, country FROM (
-        SELECT x.team_id, l.name AS league_name, l.country,
-               row_number() OVER(PARTITION BY x.team_id ORDER BY f.date_utc DESC) rn
-        FROM (
-          SELECT home_team_id AS team_id, league_id, id FROM fixtures WHERE is_played
-          UNION ALL
-          SELECT away_team_id AS team_id, league_id, id FROM fixtures WHERE is_played
-        ) x JOIN fixtures f ON f.id=x.id
-        JOIN leagues l ON l.id=x.league_id
-      ) WHERE rn=1
-    """)
-    con.execute("""
-      CREATE OR REPLACE TEMP VIEW team_catalogue AS
-      SELECT t.id, t.name, coalesce(x.league_name,'') AS league,
-             coalesce(x.country,'') AS country,
-             CASE WHEN lower(coalesce(x.league_name,'')) LIKE '%premier league%'
-                       OR lower(coalesce(x.league_name,'')) LIKE '%la liga%'
-                       OR lower(coalesce(x.league_name,'')) LIKE '%bundesliga%'
-                       OR lower(coalesce(x.league_name,'')) LIKE '%serie a%'
-                       OR lower(coalesce(x.league_name,'')) LIKE '%ligue 1%'
-                       OR lower(coalesce(x.league_name,'')) LIKE '%champions league%'
-                  THEN true ELSE false END AS priority
-      FROM teams t LEFT JOIN latest_team_league x ON x.team_id=t.id
-    """)
-    team_path=OUT/'teams.json'
-    team_cur=con.execute("SELECT id, name, league, country, priority FROM team_catalogue ORDER BY priority DESC, name")
-    cols=[x[0] for x in team_cur.description]
-    team_rows=[]
-    while True:
-        batch=team_cur.fetchmany(20000)
-        if not batch: break
-        team_rows.extend(dict(zip(cols,r)) for r in batch)
-    team_path.write_text(json.dumps(team_rows,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
-    print('Global team index:',len(team_rows))
-    player_cur=con.execute("SELECT id, name, nationality AS country FROM players WHERE name IS NOT NULL ORDER BY name")
-    pcols=[x[0] for x in player_cur.description]; player_index=[]
-    while True:
-        batch=player_cur.fetchmany(20000)
-        if not batch: break
-        player_index.extend(dict(zip(pcols,r)) for r in batch)
-    (OUT/'player-index.json').write_text(json.dumps(player_index,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
-    print('Global player index:',len(player_index))
-    # Aggregate player tackles by fixture/team. This is explicitly labelled as a sum of
-    # individual player tackles, not a separately supplied team-stat provider value.
-    con.execute(f"""
-      CREATE OR REPLACE TEMP VIEW player_team_tackles AS
-      SELECT fp.fixture_id, fp.team_id, sum(ps.tackles_total) AS tackles_sum,
-             count(ps.tackles_total) AS players_with_tackles
-      FROM fixture_players fp
-      JOIN player_stats ps ON ps.fixture_player_id=fp.id
-      JOIN fixtures f ON f.id=fp.fixture_id
-      WHERE f.date_utc >= current_date - INTERVAL '{HISTORY_YEARS} years'
-        AND ps.tackles_total IS NOT NULL
-      GROUP BY fp.fixture_id, fp.team_id
-    """)
-    # Events are limited to the last five years to keep the static site lean.
-    event_sql=f"""
-      SELECT f.id AS id, f.home_team_id, f.away_team_id, cast(f.date_utc AS varchar) AS date,
-        ht.name AS home, away_team.name AS away,
-        hl.name AS league, hl.country AS country,
-        f.goals_home, f.goals_away,
-        ms.home_corners, ms.away_corners,
-        ms.home_shots_total AS home_shots, ms.away_shots_total AS away_shots,
-        ms.home_shots_on_goal AS home_shots_on, ms.away_shots_on_goal AS away_shots_on,
-        ms.home_yellow_cards AS home_yellow, ms.away_yellow_cards AS away_yellow,
-        ms.home_red_cards AS home_red, ms.away_red_cards AS away_red,
-        htk.tackles_sum AS home_tackles, atk.tackles_sum AS away_tackles,
-        (f.is_played = true) AS played,
-        CASE WHEN lower(hl.name) LIKE '%premier league%' OR lower(hl.name) LIKE '%la liga%'
-          OR lower(hl.name) LIKE '%bundesliga%' OR lower(hl.name) LIKE '%serie a%'
-          OR lower(hl.name) LIKE '%ligue 1%' OR lower(hl.name) LIKE '%champions league%'
-          THEN true ELSE false END AS priority
-      FROM fixtures f
-      JOIN teams ht ON ht.id=f.home_team_id
-      JOIN teams away_team ON away_team.id=f.away_team_id
-      JOIN leagues hl ON hl.id=f.league_id
-      LEFT JOIN match_stats ms ON ms.fixture_id=f.id
-      LEFT JOIN player_team_tackles htk ON htk.fixture_id=f.id AND htk.team_id=f.home_team_id
-      LEFT JOIN player_team_tackles atk ON atk.fixture_id=f.id AND atk.team_id=f.away_team_id
-      WHERE f.date_utc >= current_date - INTERVAL '{HISTORY_YEARS} years'
-        AND f.is_played=true
-      ORDER BY f.date_utc DESC
-    """
-    team_event_buckets,event_count=write_bucket_files(con,event_sql,'teams')
-    # Individual records, last three years. Team/league are joined to each player appearance.
-    player_sql=f"""
-      SELECT fp.player_id, fp.player_name AS player, t.name AS team,
-        l.name AS league, l.country,
-        cast(f.date_utc AS varchar) AS date,
-        ps.shots_total AS shots, ps.shots_on AS shots_on_target,
-        ps.tackles_total AS tackles, ps.goals_total AS goals,
-        ps.goals_assists AS assists, ps.cards_yellow AS yellow_cards,
-        ps.cards_red AS red_cards, fp.minutes
-      FROM fixture_players fp
-      JOIN fixtures f ON f.id=fp.fixture_id
-      JOIN teams t ON t.id=fp.team_id
-      JOIN leagues l ON l.id=f.league_id
-      LEFT JOIN player_stats ps ON ps.fixture_player_id=fp.id
-      WHERE f.date_utc >= current_date - INTERVAL '{PLAYER_YEARS} years'
-        AND fp.player_name IS NOT NULL
-      ORDER BY f.date_utc DESC
-    """
-    player_stat_buckets,player_count=write_bucket_files(con,player_sql,'players')
-    # Fail loudly if core files are empty: don't publish an empty manifest as success.
-    if not team_rows or not event_count:
-        raise RuntimeError(f'No usable global data: teams={len(team_rows)}, matches={event_count}')
-    manifest={
-      'schema_version':1,'storage':'global-sharded-json-v1',
-      'generated_at':NOW.isoformat(),'source_name':'Global Football Data Lake',
-      'source_url':'https://huggingface.co/datasets/eatpizzanot/soccer-dataset',
-      'license':'CC-BY-4.0','attribution':'Data compiled from API-Football and football-data.co.uk; see source dataset documentation.',
-      'team_event_buckets':team_event_buckets,'player_stat_buckets':player_stat_buckets,
-      'coverage':{'teams':len(team_rows),'players':len(player_index),'matches':event_count,
-        'player_appearances':player_count,'leagues':len(set(x['league'] for x in team_rows if x['league'])),
-        'from':(NOW.date()-datetime.timedelta(days=365*HISTORY_YEARS)).isoformat(),
-        'history_years':HISTORY_YEARS,'player_history_years':PLAYER_YEARS,
-        'priority_leagues':'Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League'},
-      'notes':['League coverage varies by country and season.','Tackles on team match rows are sums of recorded player tackles, not an independently supplied team total.','Player statistics are shown only where the source provides appearance-level values.']
-    }
-    (OUT/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
-    print('SUCCESS:',json.dumps(manifest['coverage'],indent=2))
-    print('Generated manifest.json, teams.json, player-index.json and',len(team_event_buckets)+len(player_stat_buckets),'entity buckets.')
-
-if __name__=='__main__':
-    try: main()
-    except Exception as exc:
-        print('DATA UPDATE FAILED:',repr(exc))
-        raise
+    events=[]
+    tables,source11=load_11footy()
+    teams={str(r.get("team_id")):r.get("name") for r in tables["teams"]}
+    players={str(r.get("player_id")):r.get("name") or r.get("short_name") for r in tables["players"]}
+    stats_by_match={}
+    for row in tables["match_team_statistics"]:
+        mid=str(row.get("match_id")); tid=str(row.get("team_id"))
+        key=(mid,tid)
+        if key not in stats_by_match: stats_by_match[key]={}
+        current=stats_by_match[key]
+        # Report is authoritative for shots/corners/cards where present.
+        # Tackles/interceptions are available in the feed layer, so retain
+        # those feed-only fields even when a report row also exists.
+        layer=row.get("layer")
+        for field,value in row.items():
+            if field in ("match_id","team_id","layer") or value in (None,""): continue
+            if field in ("tackles","effective_tackles","interceptions","clearances","effective_clearances","offsides","possession_percent","passes","accurate_passes"):
+                if current.get(field) in (None,"") or layer=="feed": current[field]=value
+            elif current.get(field) in (None,"") or layer=="report":
+                current[field]=value
+        current["layer"]="report" if layer=="report" else current.get("layer",layer)
+    for m in tables["matches"]:
+        league=m.get("competition_name") or m.get("competition_code") or "Ukendt liga"
+        if m.get("competition_code")=="european-cups.champions-league":league="Champions League"
+        start=iso(m.get("kickoff_utc"))
+        if not start:continue
+        hid=str(m.get("home_team_id")); aid=str(m.get("away_team_id"))
+        home=teams.get(hid); away=teams.get(aid)
+        if not home or not away:continue
+        hs=val(m.get("home_goals")); aw=val(m.get("away_goals"))
+        final=hs is not None and aw is not None
+        h=stats_by_match.get((str(m.get("match_id")),hid),{})
+        a=stats_by_match.get((str(m.get("match_id")),aid),{})
+        def pair(field):return (val(h.get(field)),val(a.get(field)))
+        hc,ac=pair("corners"); hy,ay=pair("yellow_cards"); hr,ar=pair("red_cards")
+        ht,at=pair("tackles"); hso,aso=pair("shots_on_target")
+        hsh,ash=pair("shots"); hf,af=pair("fouls"); ho,ao=pair("offsides")
+        stat={"home_corners":hc,"away_corners":ac,"home_yellow":hy,"away_yellow":ay,"home_red":hr,"away_red":ar,
+              "home_tackles":ht,"away_tackles":at,"home_shots_on_target":hso,"away_shots_on_target":aso,
+              "home_shots":hsh,"away_shots":ash,"home_fouls":hf,"away_fouls":af,
+              "home_offsides":ho,"away_offsides":ao,"stats_source":"11footy"}
+        stat={k:v for k,v in stat.items() if v is not None or k=="stats_source"}
+        events.append({"id":f"11f-{m.get('match_id')}","sport":"football","league":league,"start":start,"home":home,"away":away,"home_score":hs,"away_score":aw,"status":"final" if final else str(m.get("status") or "scheduled").lower(),"stats":stat,"source":"11footy"})
+    # Individual player match stats: shot-on-target counts, joined to player names.
+    player_rows=[]
+    match_lookup={str(m.get("match_id")):m for m in tables["matches"]}
+    for p in tables["player_match_statistics"]:
+        mid=str(p.get("match_id")); m=match_lookup.get(mid)
+        if not m:continue
+        pid=str(p.get("player_id")); name=players.get(pid)
+        if not name:continue
+        player_rows.append({"match_id":f"11f-{mid}","player":name,"player_id":pid,
+          "team":teams.get(str(p.get("team_id"))),"shots":val(p.get("shots")),
+          "shots_on_target":val(p.get("shots_on_target")),"goals":val(p.get("goals")),
+          "assists":val(p.get("assists")),"key_passes":val(p.get("key_passes")),
+          "fouls_committed":val(p.get("fouls_committed")),"fouls_suffered":val(p.get("fouls_suffered")),
+          "yellow_cards":val(p.get("yellow_cards")),"red_cards":val(p.get("red_cards")),
+          "saves":val(p.get("saves")),"minutes":val(p.get("minutes_played")),
+          "date":iso(m.get("kickoff_utc")),"league":m.get("competition_name")})
+    source_om=load_open_matchday(events)
+    # Merge sources by date + normalized home/away names. Prefer the richer 11footy
+    # record, but fill every genuinely missing field from Open Matchday. Never sum stats.
+    def match_key(e):
+        def clean(x): return re.sub(r"[^a-z0-9]", "", (x or "").casefold())
+        return (e["start"][:10],clean(e.get("home")),clean(e.get("away")))
+    dedup={}
+    for e in sorted(events,key=lambda x:(x.get("source")!="11footy",x.get("status")!="final")):
+        key=match_key(e)
+        if key not in dedup:
+            dedup[key]=e
+            continue
+        old=dedup[key]
+        if old.get("status")!="final" and e.get("status")=="final":
+            old["status"]="final"
+        for score_key in ("home_score","away_score"):
+            if old.get(score_key) is None and e.get(score_key) is not None: old[score_key]=e[score_key]
+        old.setdefault("stats",{})
+        for k,v in (e.get("stats") or {}).items():
+            if old["stats"].get(k) is None and v is not None: old["stats"][k]=v
+        if old.get("league") in (None,"","Ukendt liga") and e.get("league"): old["league"]=e["league"]
+        sources=set(old.get("sources",[old.get("source","Ukendt")]))
+        sources.add(e.get("source","Ukendt")); old["sources"]=sorted(sources)
+    dedup=list(dedup.values())
+    latest_date=max((e.get("start","")[:10] for e in dedup if e.get("status")=="final"),default=None)
+    per_source={}
+    for e in dedup:
+        for src in e.get("sources",[e.get("source","Ukendt")]): per_source[src]=per_source.get(src,0)+1
+    payload={"schema_version":5,"generated_at":NOW.isoformat(),"range":{"from":START.isoformat(),"to":END.isoformat()},
+      "latest_completed_match":latest_date,"source_match_counts":per_source,
+      "sources":{"11footy":source11,"open_matchday":source_om},
+      "events":sorted(dedup,key=lambda x:x["start"]),
+      "player_stats":player_rows,
+      "coverage":{"matches":len(dedup),"player_rows":len(player_rows),"team_stats_rows":len(stats_by_match),
+       "open_matchday_competitions":source_om.get("competitions",0),"open_matchday_files":source_om.get("files_loaded",0),
+       "markets":{"tackles":sum(1 for e in dedup if e["stats"].get("home_tackles") is not None or e["stats"].get("away_tackles") is not None),
+       "corners":sum(1 for e in dedup if e["stats"].get("home_corners") is not None),
+       "cards":sum(1 for e in dedup if e["stats"].get("home_yellow") is not None),
+       "player_shots_on_target":len(player_rows),"players_lookup_rows":len(tables["players"]),"match_player_stats_rows":len(tables["player_match_statistics"])}}}
+    payload["data_notes"]=[
+      "Open Matchday current-season coverage is broad but excludes some leagues, including the Danish Superliga in its published 2026/27 registry.",
+      "11footy is CC BY-NC 4.0; this package is intended for private, non-commercial use and must retain attribution.",
+      "Open Matchday is for informational, non-commercial use; check upstream provider terms before redistribution.",
+      "Missing values remain null. Source records are deduplicated by date and normalized home/away names; statistics are never added across sources."
+    ]
+    OUT.parent.mkdir(parents=True,exist_ok=True)
+    OUT.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    print("Wrote",len(dedup),"matches and",len(player_rows),"player rows.")
+    print(json.dumps(payload["sources"],indent=2))
+if __name__=="__main__":main()
