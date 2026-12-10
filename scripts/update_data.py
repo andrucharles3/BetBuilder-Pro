@@ -137,7 +137,7 @@ def main():
     # Events are limited to the last five years to keep the static site lean.
     event_sql=f"""
       SELECT f.id AS id, f.home_team_id, f.away_team_id, cast(f.date_utc AS varchar) AS date,
-        ht.name AS home, at.name AS away,
+        ht.name AS home, away_team.name AS away,
         hl.name AS league, hl.country AS country,
         f.goals_home, f.goals_away,
         ms.home_corners, ms.away_corners,
@@ -153,7 +153,7 @@ def main():
           THEN true ELSE false END AS priority
       FROM fixtures f
       JOIN teams ht ON ht.id=f.home_team_id
-      JOIN teams at ON at.id=f.away_team_id
+      JOIN teams away_team ON away_team.id=f.away_team_id
       JOIN leagues hl ON hl.id=f.league_id
       LEFT JOIN match_stats ms ON ms.fixture_id=f.id
       LEFT JOIN player_team_tackles htk ON htk.fixture_id=f.id AND htk.team_id=f.home_team_id
