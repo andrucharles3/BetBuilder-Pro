@@ -1,0 +1,9 @@
+{
+  "status": "pending",
+  "storage": "global-sharded-json-v1",
+  "generated_at": null,
+  "source_name": "Global Football Data Lake",
+  "coverage": {},
+  "team_event_buckets": [],
+  "player_stat_buckets": []
+}

@@ -1,0 +1,1 @@
+Upload every item in this folder to the root of your GitHub repository (main). On macOS press Cmd+Shift+. to show hidden files and include .github/workflows/update-data.yml. Then set GitHub Pages to main / (root), and run Actions > Update sports data.
