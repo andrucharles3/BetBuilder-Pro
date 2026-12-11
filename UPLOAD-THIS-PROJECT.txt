@@ -1,7 +1,4 @@
-BETBUILDER-PRO — MULTI-SOURCE PRIVATE EDITION
-
-Upload the contents of this folder to the ROOT of your existing GitHub repository (replace previous app files). Keep the .github folder. Then open GitHub Actions and run “Update football data”.
-
-No API keys, secrets, bookmaker connections or new accounts are required. The workflow refreshes every six hours.
-
-Important: Open Matchday currently does not publish the Danish Superliga in its 2026/27 competition list, so this free no-key build cannot guarantee up-to-date FCK Superliga records. See README.md for coverage and licensing notes.
+UPLOAD THE CONTENTS OF THIS FOLDER TO THE ROOT OF YOUR EXISTING GITHUB REPOSITORY.
+Replace the existing index.html, app.js, styles.css, scripts/update_data.py and workflow file.
+Then run GitHub Actions -> Update football data -> Run workflow.
+Do not upload this folder as a nested subfolder.
