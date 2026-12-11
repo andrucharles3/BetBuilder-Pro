@@ -46,34 +46,34 @@ jobs:
           manifest_file = root / "manifest.json"
 
           assert manifest_file.exists(), "Manifest mangler"
-
           m = json.loads(manifest_file.read_text())
 
-          assert m.get("teams", 0) > 0, "Ingen hold fundet"
-          assert m.get("matches", 0) > 0, "Ingen kampe fundet"
+          coverage = m.get("coverage", {})
+
+          assert m.get("storage") == "global-sharded-json-v1", "Forkert databaseformat"
+          assert coverage.get("teams", 0) > 0, "Ingen hold fundet"
+          assert coverage.get("matches", 0) > 0, "Ingen kampe fundet"
 
           assert (root / "teams.json").exists(), "teams.json mangler"
           assert (root / "player-index.json").exists(), "player-index.json mangler"
 
-          team_files = list((root / "teams").glob("*.json"))
-          player_files = list((root / "players").glob("*.json"))
+          team_buckets = m.get("team_event_buckets", [])
+          player_buckets = m.get("player_stat_buckets", [])
 
-          assert team_files, "Ingen hold-buckets genereret"
-          assert player_files or m.get("players", 0) == 0, "Spillerdata mangler"
+          assert team_buckets, "Ingen hold-buckets fundet"
+          assert player_buckets, "Ingen spiller-buckets fundet"
 
-          files = list(root.rglob("*.json"))
-          largest = max(f.stat().st_size for f in files)
+          for item in team_buckets + player_buckets:
+              f = root / item["file"]
+              assert f.exists(), f"Manglende fil: {f}"
+              assert f.stat().st_size < 70_000_000, f"Filen er for stor: {f}"
 
-          assert not (root / "data.json").exists(), "Gammel data.json findes stadig"
-          assert largest < 90_000_000, "En JSON-fil er for stor"
-
-          print("Database godkendt")
-          print("Hold:", m["teams"])
-          print("Kampe:", m["matches"])
-          print("Spillere:", m["players"])
-          print("Hold-buckets:", len(team_files))
-          print("Spiller-buckets:", len(player_files))
-          print("Største fil:", round(largest / 1024 / 1024, 2), "MB")
+          print("DATABASE GODKENDT")
+          print("Hold:", coverage["teams"])
+          print("Kampe:", coverage["matches"])
+          print("Spillere:", coverage["players"])
+          print("Hold-buckets:", len(team_buckets))
+          print("Spiller-buckets:", len(player_buckets))
           PY
 
       - name: Commit refreshed data
