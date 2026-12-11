@@ -1,3 +1,4 @@
+
 name: BETBUILDER-PRO Global Data Refresh
 
 on:
@@ -27,7 +28,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install data processor
-        run: python -m pip install --upgrade pip duckdb
+        run: python -m pip install --upgrade pip
 
       - name: Download and build global database
         run: python scripts/update_data.py
@@ -35,25 +36,50 @@ jobs:
       - name: Validate generated database
         run: |
           python - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("data/manifest.json")
-          assert p.exists(), "Manifest was not generated"
-          m = json.loads(p.read_text())
-          assert m.get("storage") == "global-sharded-json-v1"
-          assert m.get("coverage", {}).get("teams", 0) > 0
-          assert m.get("coverage", {}).get("matches", 0) > 0
-          for item in m.get("team_event_buckets", []) + m.get("player_stat_buckets", []):
-              f = pathlib.Path("data") / item["file"]
-              assert f.exists(), f"Missing shard: {f}"
-              assert f.stat().st_size < 70000000
-          print("Validated:", m["coverage"])
+          import json
+          from pathlib import Path
+
+          root = Path("data")
+          manifest_file = root / "manifest.json"
+
+          assert manifest_file.exists(), "Manifest mangler"
+
+          m = json.loads(manifest_file.read_text())
+
+          assert m.get("teams", 0) > 0, "Ingen hold fundet"
+          assert m.get("matches", 0) > 0, "Ingen kampe fundet"
+
+          assert (root / "teams.json").exists(), "teams.json mangler"
+          assert (root / "player-index.json").exists(), "player-index.json mangler"
+
+          team_files = list((root / "teams").glob("*.json"))
+          player_files = list((root / "players").glob("*.json"))
+
+          assert team_files, "Ingen hold-buckets genereret"
+          assert player_files or m.get("players", 0) == 0, "Spillerdata mangler"
+
+          files = list(root.rglob("*.json"))
+          largest = max(f.stat().st_size for f in files)
+
+          assert not (root / "data.json").exists(), "Gammel data.json findes stadig"
+          assert largest < 90_000_000, "En JSON-fil er for stor"
+
+          print("Database godkendt")
+          print("Hold:", m["teams"])
+          print("Kampe:", m["matches"])
+          print("Spillere:", m["players"])
+          print("Hold-buckets:", len(team_files))
+          print("Spiller-buckets:", len(player_files))
+          print("Største fil:", round(largest / 1024 / 1024, 2), "MB")
           PY
 
       - name: Commit refreshed data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A -- data
+
           if git diff --cached --quiet; then
             echo "No data changes to commit."
           else
