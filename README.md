@@ -8,7 +8,7 @@
 - Data opdateres automatisk hver sjette time via GitHub Actions.
 
 ## Gratis datakilde i denne version
-Open Matchday GitHub-datasæt bruges til resultater, fixtures og de statistikfelter, som findes i filerne. Den aktuelle opsætning omfatter Premier League, La Liga, Bundesliga, Serie A, Ligue 1 og Champions League. Dækningen varierer pr. turnering og kamp.
+Open Matchday GitHub-datasæt bruges til resultater, fixtures og de statistikfelter, som findes i filerne. Den aktuelle opsætning omfatter Et bredt katalog med omkring 75 ligaer og pokalturneringer, bl.a. Danish Superliga, Premier League, 2. Bundesliga, Championship, Eredivisie, Primeira Liga, MLS samt Champions/Europa/Conference League. Dækningen varierer pr. turnering og kamp.
 
 ## Vigtigt om sandsynligheder
 - 1X2 og mål beregnes med en foreløbig Poisson-model ud fra seneste afsluttede kampe og hjemmebanefaktor.
@@ -26,3 +26,6 @@ Open Matchday GitHub-datasæt bruges til resultater, fixtures og de statistikfel
 
 ## Privat brug
 Ingen bookmakerintegration, ingen Betano-statistikker og ingen obligatoriske API-nøgler.
+
+
+Bemærk: Turneringer vises i filteret ud fra kataloget, også når der endnu ikke er kommende kampe tilgængelige i datafeedet. En valgt liga uden tilgængelige kampe viser derfor en tom kampoversigt. Kildens registrerede dækning varierer; nogle konkurrencer har kun begrænset kalender-/rundeplan.
