@@ -1,44 +1,46 @@
-# BETBUILDER-PRO — Search-first Football Analytics
+# Sports Builder Pro – Balanced Edition
 
-Privat, stat-first football analytics PWA. No bookmaker integrations, no automatic bets, no invented statistics.
+## Formål
+Personligt, privat fodboldanalyse- og kuponværktøj. Systemet finder statistisk underbyggede enkeltmarkeder og kan sammensætte dem mod en samlet odds-målsætning omkring 8–10.
 
-## Included
-- Search-first team dashboard and direct player search using imported individual player-match rows.
-- Last 5 / last 10 completed matches, match table, averages and historical threshold hit rates.
-- Separate team-for and opponent-against metrics, including team tackles per match and opponent tackles per match.
-- Search-first team and player statistics dashboard. Coupon building and coupon history are intentionally not included.
-- GitHub Actions refresh workflow and PWA install support.
+## Strategi
+- Balanceret profil: historisk hit rate, stikprøvestørrelse og datakvalitet vurderes sammen.
+- Ingen automatisk bookmakerforbindelse.
+- Ingen Betano- eller Bet365-statistikker.
+- Brugeren indtaster selv decimalodds i markedsscanneren.
+- Kuponmotoren bruger højst ét ben pr. kamp som standard for at reducere korrelation.
+- Systemet afviser kuponer, hvis der ikke findes nok stærke ben med indtastede odds til at nå målodds.
 
-## Data limitations
-The updater imports public match datasets. Coverage differs by competition and metric. Tackles and individual player props are displayed only if the underlying imported records actually contain those fields. This front end never synthesizes missing stats. Player search reads the normalized `player_stats` array from the updater. Individual player statistics are shown only when the upstream source supplies player-match values. Team tackle averages are calculated from each team's own tackle count in the available match records; opponent tackle counts are shown separately when present. Historical hit rates are descriptive, not predictions or guarantees.
+## Data
+Workflowet henter åbne kampdata fra Open Matchday for:
+- Premier League
+- La Liga
+- Bundesliga
+- Serie A
+- Ligue 1
+- Champions League
 
-## Setup
-1. Upload the contents of this folder to the root of your GitHub repository, replacing the previous app files.
-2. In GitHub, open **Actions** and run **Update football data** manually.
-3. Wait for the workflow to finish, then enable GitHub Pages from the `main` branch / root if it is not already enabled.
-4. Open the Pages URL. Search for a team. Add the page to the phone home screen to install the PWA.
+Der hentes op til 180 dages historik og 14 dages kommende kampe. Statistikfelter som hjørnespark og kort vises kun, når kilden har leveret faktiske værdier. Manglende data bliver ikke fortolket som nul.
 
-The GitHub workflow refreshes data on its configured schedule. The site itself only downloads the compact normalized JSON file; it does not scan every match to generate betting candidates on page load.
+Kildens dækning varierer mellem turneringer og kampe. Systemet kan derfor vise målmarkeder uden at kunne vise hjørne- eller kortmarkeder for samme kamp. Det er forventet og skal fremgå af analysen.
 
-## Sources and rights
-The data updater is based on the configured open public repositories and endpoints. Respect the source terms, attribution and non-commercial restrictions. This is a private personal tool; do not republish or redistribute upstream datasets without checking their licences.
+## Installation
+1. Upload hele projektets indhold til roden af dit GitHub Pages-repository.
+2. Commit til `main`.
+3. Åbn Actions og kør `Sports Builder Pro Data Refresh`.
+4. Vent på at data-validering og commit gennemføres.
+5. Åbn GitHub Pages og genindlæs siden.
 
+## Brug
+1. Vælg kampperiode og målodds.
+2. Tryk `Analysér kampe og find stærke ben`.
+3. Indtast selv decimalodds i markedsscanneren.
+4. Tryk `Byg kupon`.
+5. Åbn `Analyse` på et ben for at se historik, hit rate, stikprøve og forklaring.
 
-## Sharded data storage (v4)
-The updater writes `data/manifest.json`, plus numbered `events-*.json` and `players-*.json` shards. The browser loads the manifest and then the shards in small parallel batches. This avoids GitHub's 100 MB per-file Git push limit. The workflow stages all generated files with `git add -A data/`; it no longer expects `data/data.json`.
-
-After uploading this version, run **Actions → Update sports data**. Confirm that the commit step succeeds and that the `data/` folder contains `manifest.json` and shard files.
-
-
-## Seneste kampoversigt – 30/60 dage
-
-Holdoversigten viser kun afsluttede kampe inden for de seneste 30 dage som standard.
-Brugeren kan udvide til 60 dage. Kampe ældre end 60 dage vises ikke i den aktuelle
-holdoversigt. Hvis der ikke findes kampe i vinduet, vises en tydelig besked i stedet
-for at præsentere historiske kampe som aktuelle.
-
-Den daglige/automatiske aktuelle resultatkilde er Open Matchday:
-https://github.com/oladeeayo/open-matchday
-Den historiske Global Football Data Lake bevares som supplerende kilde.
-Open Matchday-data må kun bruges under upstreams vilkår for personlig,
-ikke-kommerciel brug; bevar kildeangivelsen.
+## Modelbegrænsninger
+- Historiske hit rates er deskriptive og ikke garanti for fremtidige udfald.
+- Sandsynlighederne udjævnes mod 50 % for at dæmpe små stikprøver; de er ikke kalibreret før backtesting.
+- Samlet kuponsandsynlighed er et forenklet estimat. Ben kan være korrelerede, også på tværs af kampe.
+- Ingen forventet værdi kan beregnes uden aktuelle odds og valideret sandsynlighedsmodel.
+- Open Matchday er en gratis tredjepartskilde; dækning, opdateringsfrekvens og vilkår kan ændres. Bevar attribution til upstream-kilden.

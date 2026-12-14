@@ -1,7 +1,71 @@
-<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b16"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BETBUILDER-PRO"><title>BETBUILDER-PRO · Analytics</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/icon-192.png"><link rel="stylesheet" href="styles.css"></head><body>
-<header class="top"><a class="brand" href="#"><span class="logo">B</span><span><b>BETBUILDER-PRO</b><small>FOOTBALL INTELLIGENCE</small></span></a><div class="topright"><span id="status" class="status">Indlæser data</span><button id="refresh" class="ghost" title="Genindlæs">↻</button></div></header>
-<main class="shell"><section class="intro"><div class="kicker">DATA FØRST. BESLUTNINGER BAGEFTER.</div><h1>Find mønstrene.<br><i>Forstå tallene.</i></h1><p>Søg på et hold eller en spiller. Dyk ned i de seneste kampe, gennemsnit og historiske over/under-tal.</p></section>
-<section class="searchbox"><div class="searchrow"><span class="searchicon">⌕</span><input id="search" type="search" autocomplete="off" placeholder="Søg klub eller spiller – fx Bayern Munich"><button id="clearSearch" class="clear">✕</button></div><div class="searchmeta"><span>START MED AT SØGE</span><span id="entity-count">—</span></div><div id="suggestions" class="suggestions"></div></section>
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090e1b">
+<title>Sports Builder Pro</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="mark">SB</span><span><b>SPORTS BUILDER PRO</b><small>FOOTBALL INTELLIGENCE · BALANCED</small></span></a>
+  <div class="topmeta"><span class="dot"></span><span id="data-status">Starter…</span><button id="refresh" class="refresh" title="Genindlæs data">↻</button></div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div><p class="eyebrow">STATISTICAL COUPON ENGINE / 01</p><h1>Low odds.<br><em>Strong foundations.</em></h1>
+    <p class="lead">Find statistisk underbyggede enkeltvalg og sammensæt en fodboldkupon med manuel oddsindtastning og målodds 8–10.</p></div>
+    <div class="hero-card"><small>SIDSTE DATAOPDATERING</small><b id="updated">Kontrollerer…</b><span id="source-status">Gratis kilder · ingen API-nøgle</span></div>
+  </section>
 
-<section id="analysis" class="view active"><div id="welcome" class="welcome"><div class="welcomeicon">⌕</div><h2>Hvad vil du undersøge?</h2><p>Søg efter et hold eller en spiller ovenfor. Du får kun vist statistik, der faktisk findes i datagrundlaget.</p><div class="quick"><button data-q="Bayern Munich">Bayern Munich</button><button data-q="Liverpool">Liverpool</button><button data-q="Real Madrid">Real Madrid</button></div></div><div id="dashboard" hidden></div></section>
-<section class="footnote"><b>Dataprincip</b><p>Ingen opdigtede tal. Manglende værdier vises som “Ikke tilgængelig”. Holdstatistik, modstanderstatistik og spillerstatistik holdes adskilt. H2H indgår ikke i almindelige formgennemsnit. Små stikprøver markeres tydeligt.</p><p id="sources">Datakilder indlæses…</p></section><footer>BETBUILDER-PRO · PRIVAT ANALYSEVÆRKTØJ</footer></main><script src="app.js"></script><script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./service-worker.js').catch(()=>{});</script></body></html>
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">02 / KUPONOPSÆTNING</p><h2>Din strategi</h2></div><span class="pill">BALANCERET</span></div>
+    <div class="control-grid">
+      <label>Kampperiode<select id="period"><option value="1">Næste 24 timer</option><option value="3">Næste 3 dage</option><option value="7" selected>Næste 7 dage</option><option value="14">Næste 14 dage</option></select></label>
+      <label>Målsat samlet odds<select id="target"><option value="8">8,00–9,00</option><option value="9" selected>8,00–10,00</option><option value="10">9,00–11,00</option><option value="12">10,00–12,00</option></select></label>
+      <label>Minimum modelchance<select id="minprob"><option value="0.62">62 %</option><option value="0.68" selected>68 %</option><option value="0.72">72 %</option><option value="0.76">76 %</option></select></label>
+      <label>Minimum historik<select id="minsamples"><option value="5">5 kampe</option><option value="7" selected>7 kampe</option><option value="10">10 kampe</option></select></label>
+    </div>
+    <div class="button-row"><button class="primary" id="scan">✦ Analysér kampe og find stærke ben</button><button class="secondary" id="build">Byg kupon · odds 8–10</button></div>
+    <p class="micro">Systemet bruger ikke Betano-statistikker og henter ikke bookmakerodds. Indtast selv odds på de markeder, du vil have vurderet. Odds 8–10 er et mål – ikke et løfte om gevinst.</p>
+  </section>
+
+  <section class="metrics">
+    <div><small>KAMPE I PERIODEN</small><b id="event-count">—</b></div>
+    <div><small>KAMPE ANALYSERET</small><b id="analysed-count">—</b></div>
+    <div><small>MARKEDER FUNDET</small><b id="candidate-count">—</b></div>
+    <div><small>STATISTIKDÆKNING</small><b id="coverage-count">—</b></div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">03 / KUPON BUILDER</p><h2>Kuponforslag</h2></div><span class="pill soft" id="coupon-status">Afventer analyse</span></div>
+    <div id="coupon" class="empty">Analysér kampene først. Indtast derefter odds på relevante ben, og byg kuponen.</div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">04 / STÆRKESTE ENKELTBEN</p><h2>Markedsscanner</h2></div><div class="filter"><button class="active" data-market-filter="all">Alle</button><button data-market-filter="goals">Mål</button><button data-market-filter="corners">Hjørnespark</button><button data-market-filter="cards">Kort</button></div></div>
+    <p class="micro">Indtast et decimalt odds ved hvert marked. Oddsene gemmes kun lokalt i din browser. Sandsynlighederne er modelestimater baseret på historiske observationer – ikke garantier.</p>
+    <div id="candidates"><div class="empty">Ingen analyse endnu.</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">05 / KAMPE OG ANALYSE</p><h2>Kampprogram</h2></div><span class="pill soft" id="match-count">0 kampe</span></div>
+    <div id="matches"><div class="empty">Indlæser kampdata…</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">06 / METODE</p><h2>Sådan vurderes benene</h2></div></div>
+    <div class="method-grid">
+      <div><b>Historisk træfsikkerhed</b><span>Hvor ofte den konkrete linje er ramt i de tilgængelige holdkampe.</span></div>
+      <div><b>Datakvalitet</b><span>Antal observationer, om begge hold har statistik, og hvilken kilde der leverer tallene.</span></div>
+      <div><b>Manuelle odds</b><span>Du indtaster selv decimalodds. Ingen scraping eller integration med Betano/Bet365.</span></div>
+      <div><b>Kuponrisiko</b><span>Den samlede chance er et forsigtigt modelestimat. Sammenhæng mellem ben kan gøre produktet misvisende.</span></div>
+    </div>
+    <p class="notice">Et højt historisk hit rate er ikke det samme som en sikker fremtidig gevinst. Modellen viser ikke et ben, hvis datagrundlaget mangler. Markeder fra samme kamp fravælges som standard for at begrænse korrelation.</p>
+  </section>
+  <footer><span>SPORTS BUILDER PRO · BALANCED EDITION</span><span>Gratis datakilder · Ingen bookmakerintegration · Manuel oddsindtastning</span></footer>
+</main>
+<script src="app.js"></script>
+</body></html>

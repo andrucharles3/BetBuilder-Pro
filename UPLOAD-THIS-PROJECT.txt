@@ -1,4 +1,1 @@
-UPLOAD THE CONTENTS OF THIS FOLDER TO THE ROOT OF YOUR EXISTING GITHUB REPOSITORY.
-Replace the existing index.html, app.js, styles.css, scripts/update_data.py and workflow file.
-Then run GitHub Actions -> Update football data -> Run workflow.
-Do not upload this folder as a nested subfolder.
+Upload ALT indhold i denne mappe til roden af dit GitHub-repository. Inkludér den skjulte .github-mappe.
