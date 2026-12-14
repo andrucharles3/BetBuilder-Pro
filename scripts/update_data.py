@@ -11,10 +11,9 @@ OUT=ROOT/"data"/"data.json"
 NOW=datetime.datetime.now(datetime.timezone.utc)
 START=NOW.date()-datetime.timedelta(days=180)
 END=NOW.date()+datetime.timedelta(days=14)
-UA="SportsValueEngine/2.0 (personal sports statistics project)"
+UA="SportsValueEngine/Football/3.0 (personal sports statistics project)"
 events=[]
 sources={}
-player_stats=[]
 
 def get(url, timeout=30, attempts=3):
     last=None
@@ -25,8 +24,7 @@ def get(url, timeout=30, attempts=3):
                 return r.read()
         except Exception as exc:
             last=exc
-            if attempt+1<attempts:
-                time.sleep(2**attempt)
+            if attempt+1<attempts: time.sleep(2**attempt)
     raise last
 
 def csv_rows(url):
@@ -71,7 +69,7 @@ def load_football():
             hs=r.get("ft_home") if kind=="results" else None
             aw=r.get("ft_away") if kind=="results" else None
             stats={}
-            for k in ("home_shots","away_shots","home_shots_on_target","away_shots_on_target","home_corners","away_corners","home_yellow","away_yellow","home_red","away_red","home_offsides","away_offsides","home_fouls","away_fouls","home_tackles","away_tackles","home_interceptions","away_interceptions"):
+            for k in ("home_shots","away_shots","home_shots_on_target","away_shots_on_target","home_corners","away_corners","home_yellow","away_yellow","home_red","away_red","home_tackles","away_tackles"):
               if r.get(k) not in (None,""): stats[k]=r[k]
             add_event("football",league,start,r.get("home"),r.get("away"),hs,aw,stats=stats,event_id=f"football-{folder}-{date}-{r.get('home')}-{r.get('away')}")
           ok+=1
@@ -106,26 +104,6 @@ def load_nfl():
       except Exception as e: last=str(e)
     sources["nfl"]={"ok":False,"error":last or "No schedule data"}
 
-def load_nfl_player_stats():
-    urls=["https://github.com/nflverse/nflverse-data/releases/download/player_stats/player_stats.csv",
-          "https://raw.githubusercontent.com/nflverse/nfldata/master/data/player_stats.csv"]
-    last=None
-    for url in urls:
-      try:
-        rows=csv_rows(url)
-        keep={"player_id","player_name","player_display_name","position","recent_team","season","week","season_type",
-              "passing_yards","passing_tds","passing_completions","passing_attempts","rushing_yards","rushing_tds",
-              "rushing_attempts","receiving_yards","receiving_tds","receptions","targets","def_tackles","def_sacks",
-              "def_interceptions","def_fumbles"}
-        for r in rows:
-          if str(r.get("season","")) not in ("2025","2026"): continue
-          item={k:r.get(k) for k in keep if r.get(k) not in (None,"")}
-          if item: player_stats.append({"sport":"nfl",**item})
-        sources["nfl_players"]={"ok":len(player_stats)>0,"rows":len(player_stats),"source":"nflverse player_stats.csv"}
-        return
-      except Exception as e: last=str(e)
-    sources["nfl_players"]={"ok":False,"error":last or "Player stats unavailable","source":"nflverse"}
-
 def load_nba():
     ok=0; errors=[]
     # ESPN scoreboard is an unofficial public endpoint. Use bounded date windows and cache the result locally.
@@ -151,13 +129,13 @@ def load_nba():
     sources["nba"]={"ok":ok>0,"windows_loaded":ok,"errors":errors[:4],"source":"ESPN public scoreboard (unofficial)"}
 
 def main():
-    load_football(); load_nfl(); load_nfl_player_stats(); load_nba()
+    load_football()
     # Deduplicate by stable event ID; retain the record with scores if available.
     dedup={}
     for e in events:
       old=dedup.get(e["id"])
       if old is None or (old["home_score"] is None and e["home_score"] is not None): dedup[e["id"]]=e
-    payload={"schema_version":3,"generated_at":NOW.isoformat(),"range":{"from":START.isoformat(),"to":END.isoformat()},"sources":sources,"events":sorted(dedup.values(),key=lambda x:x["start"]),"player_stats":player_stats}
+    payload={"schema_version":3,"generated_at":NOW.isoformat(),"range":{"from":START.isoformat(),"to":END.isoformat()},"sources":sources,"events":sorted(dedup.values(),key=lambda x:x["start"])}
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(payload,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     print(f"Wrote {len(payload['events'])} events to {OUT}")
