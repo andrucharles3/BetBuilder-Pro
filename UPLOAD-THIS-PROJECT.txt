@@ -1,1 +1,1 @@
-Upload ALT indhold i denne mappe til roden af GitHub-repository. Inkludér den skjulte .github-mappe.
+Upload ALT indhold i denne mappe til roden af GitHub-repository. Inkludér den skjulte .github-mappe. GitHub Actions bygger både kampdata og data/players.json.

@@ -29,3 +29,19 @@ Ingen bookmakerintegration, ingen Betano-statistikker og ingen obligatoriske API
 
 
 Bemærk: Turneringer vises i filteret ud fra kataloget, også når der endnu ikke er kommende kampe tilgængelige i datafeedet. En valgt liga uden tilgængelige kampe viser derfor en tom kampoversigt. Kildens registrerede dækning varierer; nogle konkurrencer har kun begrænset kalender-/rundeplan.
+
+
+## Spillerstatistik og PWA-installation
+- `scripts/update_players.py` henter seneste 11footy-datasæt fra GitHub Releases og bygger `data/players.json`.
+- Spillersøgning viser spillerens klub/position, mål, assists, skud, skud på mål, spilletid, nøgleafleveringer og kort samt de seneste 20 kampoptrædener.
+- Historiske spillerprocenter beregnes kun på kampe, hvor den konkrete statistik er registreret. Det er historiske frekvenser, ikke fremadrettede garantier.
+- 11footy dækker især de fem store europæiske ligaer, deres næstbedste rækker og UEFA-cups. Det giver ikke fuld spillerdata i alle de 75+ turneringer i kampfilteret.
+- Datakilden er CC BY-NC 4.0 og må kun bruges ikke-kommercielt. Kreditering: 11footy.
+- PWA: GitHub Pages leverer HTTPS. Android: åbn siden i Chrome og vælg Installér app / Føj til startskærm. iPhone: åbn i Safari → Del → Føj til hjemmeskærm.
+
+
+## Holdanalyse
+- Søg efter et hold i sektionen Team Intelligence.
+- Systemet viser gennemsnit fra holdets seneste 10 afsluttede kampe i det hentede datagrundlag: mål for/imod, hjørnespark for/imod, skud, skud på mål, kort og tacklinger.
+- Hver statistik viser antal kampe med registrerede data. Manglende værdier ignoreres og behandles aldrig som nul.
+- Holdlisten bygges fra hold, der forekommer i det aktuelle kampdatafeed. Den omfatter derfor ikke nødvendigvis hold uden kampe i kildens dækkede periode.
